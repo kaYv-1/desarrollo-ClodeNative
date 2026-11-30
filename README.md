@@ -188,10 +188,47 @@ docker compose up --build -d
 Esto inicia dos nodos RabbitMQ, el backend y el administrador. La consola de cada nodo está en `http://localhost:15672` y `http://localhost:15673`; usa el usuario `pedidos360` y la contraseña local `pedidos360-local`. Comprueba la membresía del clúster con `docker compose exec rabbitmq1 rabbitmqctl cluster_status`.
 
 ### 6.2 Iniciar Backend por separado (opcional)
+
+Para probar la publicación y el consumo de órdenes con RabbitMQ y Kafka,
+inicia primero los brokers desde la raíz del repositorio:
+
 ```powershell
+docker compose -f compose.yaml up -d rabbitmq1 rabbitmq2
+docker compose -f docker/docker-compose-kafka.yml up -d --build
+
+docker compose -f compose.yaml ps
+docker compose -f docker/docker-compose-kafka.yml ps
+docker compose -f docker/docker-compose-kafka.yml exec kafka1 kafka-broker-api-versions --bootstrap-server kafka1:29092
+```
+
+Espera a que RabbitMQ esté saludable y a que la comprobación de Kafka responda
+con los brokers. El backend ejecutado en Windows usa `localhost:5672` para
+RabbitMQ y `localhost:9092,localhost:9093,localhost:9094` para Kafka.
+
+Activa los consumidores Kafka y la creación de los tópicos (ambos están
+deshabilitados por defecto) en la misma terminal donde iniciarás el backend:
+
+```powershell
+$env:KAFKA_LISTENER_AUTO_STARTUP = "true"
+$env:KAFKA_ADMIN_AUTO_CREATE = "true"
 cd pedidos360-backend
 .\mvnw.cmd spring-boot:run
 ```
+
+El backend crea los tópicos `pedidos360.orders.created` y
+`pedidos360.orders.notifications` al iniciar. Después de crear una orden,
+revisa los logs del backend y el lag de los grupos Kafka. Kafka UI está en
+<http://localhost:8085> y RabbitMQ Management en <http://localhost:15672>
+(usuario `pedidos360`, clave `pedidos360-local`).
+
+La publicación ocurre después del commit de la orden. Si un broker no está
+disponible, la orden puede quedar guardada aunque falle la publicación; antes
+de reenviar el `POST`, verifica si la orden ya existe para evitar duplicarla.
+
+No uses este flujo con el backend del contenedor de `compose.yaml`: ese
+contenedor no está conectado a la red `pedidos360-kafka-net` y sus valores
+predeterminados `localhost:9092-9094` apuntarían al propio contenedor, no a
+Kafka. Para probar Kafka, ejecuta el backend en Windows como se indica arriba.
 
 ### 6.3 Iniciar Frontend (Angular 22)
 Antes del desarrollo local, establece `apiGatewayUrl` en `pedidos360-frontend/public/runtime-config.json` a `http://localhost:8080`:
@@ -298,8 +335,9 @@ docker compose -f docker/docker-compose-rabbitmq.yml down -v
 ## 11. Streaming Kafka en el backend
 
 El backend usa `spring-kafka` con productores y consumidores JSON tipados. Para
-activar el consumidor al ejecutar el backend localmente, levanta primero el
-clúster Kafka y establece:
+activar los consumidores al ejecutar el backend localmente, levanta primero
+RabbitMQ y el clúster Kafka con los comandos de la sección 6.2. Desde la raíz
+del repositorio, establece:
 
 ```powershell
 $env:KAFKA_LISTENER_AUTO_STARTUP="true"

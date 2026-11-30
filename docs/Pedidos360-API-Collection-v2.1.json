@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "pedidos360-ep3-collection",
     "name": "Pedidos360 - Evaluación Parcial N° 3 (DSY1107)",
-    "description": "Colección completa para pruebas de API REST, Seguridad JWT/OAuth2 y Administración de RabbitMQ (Exchanges, Queues, Bindings y DLQ).",
+    "description": "Colección completa para pruebas de API REST, Seguridad JWT/OAuth2 y Administración de RabbitMQ (Exchanges, Queues, Bindings y DLQ). Antes de ejecutar peticiones protegidas, establece la variable de colección token con un access token JWT vigente, sin el prefijo Bearer. La autorización Bearer de la colección usa {{token}}.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -10,7 +10,7 @@
     "bearer": [
       {
         "key": "token",
-        "value": "{{bearerToken}}",
+        "value": "{{token}}",
         "type": "string"
       }
     ]
@@ -174,7 +174,7 @@
       "value": "http://localhost:8080"
     },
     {
-      "key": "bearerToken",
+      "key": "token",
       "value": ""
     }
   ]
