@@ -28,12 +28,13 @@ La rama remota de entrega `v2` conserva Java 17.
 - Se añadió `.github/workflows/ci.yml` para ejecutar las tres suites Maven,
   pruebas unitarias, build y Playwright en pushes y pull requests a `main` y
   `v2`, además de permitir ejecución manual.
-- GitHub no muestra workflows configurados aún: el archivo está solamente en
-  el workspace y se activará al publicarse.
-- Las correcciones están en la rama local `delivery/v2-review`, basada en
-  `origin/v2` (`864b7b8`); no se hizo commit ni push. La sesión de GitHub CLI
-  no está autenticada, por lo que no se pudo activar Actions ni cambiar la
-  rama predeterminada remotamente.
+- El workflow está publicado en la rama `delivery/v2-review`; todavía no se ha
+  ejecutado en GitHub porque no se abrió una pull request ni se activó
+  manualmente.
+- Las correcciones se publicaron en `origin/delivery/v2-review`, basada en
+  `origin/v2` (`864b7b8`), con el commit `2d4e739`. No se fusionaron a `v2`.
+  `gh auth status` sigue indicando que la GitHub CLI no tiene sesión; el push
+  se completó mediante las credenciales de Git configuradas en el equipo.
 - La rama completa de entrega es `v2` (`864b7b8`), descendiente de `main`
   (`97036f4`). La rama predeterminada remota apunta actualmente a
   `appmod/java-upgrade-20260910210634`, que no contiene los servicios ni las
@@ -73,9 +74,10 @@ La rama remota de entrega `v2` conserva Java 17.
 
 ## Pendientes para cerrar la entrega
 
-1. Publicar los cambios revisados en `v2` y establecer `v2` como rama
-   predeterminada de GitHub antes de compartir el repositorio.
-2. Ejecutar el workflow en GitHub una vez publicado.
+1. Abrir una pull request de `delivery/v2-review` hacia `v2`, revisar el diff
+   y fusionarla tras aprobación; evaluar el cambio de rama predeterminada a
+   `v2` antes de compartir el repositorio.
+2. Ejecutar el workflow en GitHub desde la pull request y verificar que pase.
 3. Obtener y anexar las evidencias E-11 a E-14: llamadas ADMIN/CLIENTE a las
    APIs administrativas, reglas del Security Group, estado de contenedores en
    EC2 y recuperación ante caída. E-14 requiere autorización explícita del
@@ -99,5 +101,5 @@ environment:
 startup: PASS — backend Spring Boot en host, perfil H2, puerto 8080; frontend Angular en 4200
 integration: UNVERIFIED — exit_code 0; 54 pruebas, colas RabbitMQ con consumidores y grupos Kafka conectados; endpoints protegidos responden 401 sin token; falta flujo de negocio con JWT real
 e2e: PASS — exit_code 0; 3 flujos de UI frontend; falta Entra ID y un flujo de negocio autenticado
-overall: NEEDS_SIGNOFF — falta flujo autenticado, evidencia Entra ID/AWS, integrar anexos y publicar/ejecutar CI
+overall: NEEDS_SIGNOFF — falta flujo autenticado, evidencia Entra ID/AWS, integrar anexos, abrir/revisar PR y ejecutar CI
 ```
