@@ -1,6 +1,7 @@
 package cl.duoc.pedidos360.controller;
 
 import cl.duoc.pedidos360.config.SecurityConfig;
+import cl.duoc.pedidos360.observability.CorrelationIdFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -16,7 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 @WebMvcTest(controllers = HealthController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, CorrelationIdFilter.class})
 class SecurityMockMvcTest {
 
     @Autowired
@@ -28,8 +29,10 @@ class SecurityMockMvcTest {
 
     @Test
     void endpointProtegidoRechazaPeticionSinToken() throws Exception {
-        mockMvc.perform(get("/api/me"))
-            .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/me")
+                .header("X-Correlation-Id", "security-test-42"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(header().string("X-Correlation-Id", "security-test-42"));
     }
 
     @Test

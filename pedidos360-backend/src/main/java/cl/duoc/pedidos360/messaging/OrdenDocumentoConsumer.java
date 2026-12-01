@@ -2,6 +2,7 @@ package cl.duoc.pedidos360.messaging;
 
 import java.io.IOException;
 
+import cl.duoc.pedidos360.observability.CorrelationIdContext;
 import com.rabbitmq.client.Channel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,15 +20,26 @@ public class OrdenDocumentoConsumer {
     public void procesarDocumento(
         OrdenCreadaEvent event,
         Channel channel,
-        @Header(AmqpHeaders.DELIVERY_TAG) long deliveryTag
+        @Header(AmqpHeaders.DELIVERY_TAG) long deliveryTag,
+        @Header(name = CorrelationIdContext.HEADER_NAME, required = false) Object correlationId
     ) throws IOException {
-        try {
-            validar(event);
-            logger.info("Solicitud de generación de documento procesada. ordenId={}", event.ordenId());
-            channel.basicAck(deliveryTag, false);
-        } catch (RuntimeException exception) {
-            logger.error("No se pudo procesar el documento; se enviará a la DLQ.", exception);
-            channel.basicNack(deliveryTag, false, false);
+        try (CorrelationIdContext ignored = CorrelationIdContext.open(correlationId)) {
+            try {
+                validar(event);
+                logger.info(
+                    "Solicitud de generación de documento procesada. ordenId={}, correlationId={}",
+                    event.ordenId(),
+                    CorrelationIdContext.current()
+                );
+                channel.basicAck(deliveryTag, false);
+            } catch (RuntimeException exception) {
+                logger.error(
+                    "No se pudo procesar el documento; se enviará a la DLQ. correlationId={}",
+                    CorrelationIdContext.current(),
+                    exception
+                );
+                channel.basicNack(deliveryTag, false, false);
+            }
         }
     }
 

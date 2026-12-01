@@ -8,6 +8,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import cl.duoc.pedidos360.observability.CorrelationIdContext;
+
 @Component
 public class OrdenCreadaPublisher {
 
@@ -23,24 +25,38 @@ public class OrdenCreadaPublisher {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void publicarOrdenCreada(OrdenCreadaEvent event) {
-        publicar(event, properties.notificationsRoutingKey(), "notificaciones");
-        publicar(event, properties.ticketsRoutingKey(), "tickets");
-        publicar(event, properties.documentsRoutingKey(), "documentos");
+        String correlationId = CorrelationIdContext.currentOrCreate("order-" + event.ordenId());
+        publicar(event, properties.notificationsRoutingKey(), "notificaciones", correlationId);
+        publicar(event, properties.ticketsRoutingKey(), "tickets", correlationId);
+        publicar(event, properties.documentsRoutingKey(), "documentos", correlationId);
     }
 
-    private void publicar(OrdenCreadaEvent event, String routingKey, String tarea) {
+    private void publicar(OrdenCreadaEvent event, String routingKey, String tarea, String correlationId) {
         try {
             rabbitTemplate.convertAndSend(
                 properties.ordersExchange(),
                 routingKey,
-                event
+                event,
+                message -> {
+                    message.getMessageProperties().setHeader(
+                        CorrelationIdContext.HEADER_NAME,
+                        correlationId
+                    );
+                    return message;
+                }
             );
-            logger.info("Tarea de {} publicada. ordenId={}", tarea, event.ordenId());
-        } catch (AmqpException exception) {
-            logger.error(
-                "No se pudo publicar la tarea de {}. ordenId={}",
+            logger.info(
+                "Tarea de {} publicada. ordenId={}, correlationId={}",
                 tarea,
                 event.ordenId(),
+                correlationId
+            );
+        } catch (AmqpException exception) {
+            logger.error(
+                "No se pudo publicar la tarea de {}. ordenId={}, correlationId={}",
+                tarea,
+                event.ordenId(),
+                correlationId,
                 exception
             );
         }

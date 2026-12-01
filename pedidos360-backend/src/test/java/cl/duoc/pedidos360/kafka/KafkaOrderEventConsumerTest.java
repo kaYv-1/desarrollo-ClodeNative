@@ -17,12 +17,12 @@ class KafkaOrderEventConsumerTest {
     void acceptsValidOrderEvent() {
         OrdenCreadaEvent event = new OrdenCreadaEvent(42L, BigDecimal.TEN, LocalDateTime.now());
 
-        assertDoesNotThrow(() -> consumer.process(event));
+        assertDoesNotThrow(() -> consumer.process(event, "test-42"));
     }
 
     @Test
     void rejectsOrderEventWithoutRequiredFields() {
         assertThrows(IllegalArgumentException.class,
-            () -> consumer.process(new OrdenCreadaEvent(42L, null, LocalDateTime.now())));
+            () -> consumer.process(new OrdenCreadaEvent(42L, null, LocalDateTime.now()), "test-42"));
     }
 }

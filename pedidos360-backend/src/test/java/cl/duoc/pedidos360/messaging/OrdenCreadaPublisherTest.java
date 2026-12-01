@@ -2,10 +2,17 @@ package cl.duoc.pedidos360.messaging;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
+import cl.duoc.pedidos360.observability.CorrelationIdContext;
 import org.junit.jupiter.api.Test;
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageProperties;
+import org.springframework.amqp.core.MessagePostProcessor;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -28,10 +35,38 @@ class OrdenCreadaPublisherTest {
             LocalDateTime.now()
         );
 
-        publisher.publicarOrdenCreada(event);
+        try (CorrelationIdContext ignored = CorrelationIdContext.open("trace-42")) {
+            publisher.publicarOrdenCreada(event);
+        }
 
-        verify(rabbitTemplate).convertAndSend("pedidos360.orders", "order.created.notifications", event);
-        verify(rabbitTemplate).convertAndSend("pedidos360.orders", "order.created.tickets", event);
-        verify(rabbitTemplate).convertAndSend("pedidos360.orders", "order.created.documents", event);
+        org.mockito.ArgumentCaptor<MessagePostProcessor> processors =
+            org.mockito.ArgumentCaptor.forClass(MessagePostProcessor.class);
+        verify(rabbitTemplate).convertAndSend(
+            eq("pedidos360.orders"),
+            eq("order.created.notifications"),
+            eq(event),
+            processors.capture()
+        );
+        verify(rabbitTemplate).convertAndSend(
+            eq("pedidos360.orders"),
+            eq("order.created.tickets"),
+            eq(event),
+            processors.capture()
+        );
+        verify(rabbitTemplate).convertAndSend(
+            eq("pedidos360.orders"),
+            eq("order.created.documents"),
+            eq(event),
+            processors.capture()
+        );
+        List<MessagePostProcessor> captured = processors.getAllValues();
+        assertEquals(3, captured.size());
+        for (MessagePostProcessor processor : captured) {
+            Message message = processor.postProcessMessage(new Message(new byte[0], new MessageProperties()));
+            assertEquals(
+                "trace-42",
+                message.getMessageProperties().getHeader(CorrelationIdContext.HEADER_NAME)
+            );
+        }
     }
 }

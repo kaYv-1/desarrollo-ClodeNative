@@ -18,7 +18,7 @@ class OrdenNotificacionConsumerTest {
         Channel channel = mock(Channel.class);
         OrdenCreadaEvent event = new OrdenCreadaEvent(42L, new BigDecimal("12500.00"), LocalDateTime.now());
 
-        consumer.procesarOrden(event, channel, 7L);
+        consumer.procesarOrden(event, channel, 7L, "test-42");
 
         verify(channel).basicAck(7L, false);
     }
@@ -27,7 +27,7 @@ class OrdenNotificacionConsumerTest {
     void rechazaMensajeInvalidoSinReencolarlo() throws Exception {
         Channel channel = mock(Channel.class);
 
-        consumer.procesarOrden(null, channel, 8L);
+        consumer.procesarOrden(null, channel, 8L, "test-42");
 
         verify(channel).basicNack(8L, false, false);
     }

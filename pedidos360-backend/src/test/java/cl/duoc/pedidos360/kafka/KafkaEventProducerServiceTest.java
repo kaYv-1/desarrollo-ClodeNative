@@ -1,18 +1,24 @@
 package cl.duoc.pedidos360.kafka;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.concurrent.CompletableFuture;
 
 import cl.duoc.pedidos360.messaging.OrdenCreadaEvent;
+import cl.duoc.pedidos360.observability.CorrelationIdContext;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.mock;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class KafkaEventProducerServiceTest {
@@ -33,9 +39,7 @@ class KafkaEventProducerServiceTest {
             "delete"
         );
         producerService = new KafkaEventProducerService(kafkaTemplate, properties);
-        when(kafkaTemplate.send(org.mockito.ArgumentMatchers.anyString(),
-            org.mockito.ArgumentMatchers.anyString(),
-            org.mockito.ArgumentMatchers.any()))
+        when(kafkaTemplate.send(any(ProducerRecord.class)))
             .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
     }
 
@@ -43,18 +47,36 @@ class KafkaEventProducerServiceTest {
     void publishesOrderToCreatedTopic() {
         OrdenCreadaEvent event = event();
 
-        producerService.publishOrderCreated(event);
+        try (CorrelationIdContext ignored = CorrelationIdContext.open("trace-42")) {
+            producerService.publishOrderCreated(event);
+        }
 
-        verify(kafkaTemplate).send("orders.created", "42", event);
+        var record = captureSentRecord();
+        assertEquals("orders.created", record.topic());
+        assertEquals("42", record.key());
+        assertEquals(event, record.value());
+        assertArrayEquals(
+            "trace-42".getBytes(StandardCharsets.UTF_8),
+            record.headers().lastHeader(CorrelationIdContext.HEADER_NAME).value()
+        );
     }
 
     @Test
     void publishesOrderToNotificationTopic() {
         OrdenCreadaEvent event = event();
 
-        producerService.publishOrderNotification(event);
+        try (CorrelationIdContext ignored = CorrelationIdContext.open("trace-42")) {
+            producerService.publishOrderNotification(event);
+        }
 
-        verify(kafkaTemplate).send("orders.notifications", "42", event);
+        var record = captureSentRecord();
+        assertEquals("orders.notifications", record.topic());
+        assertEquals("42", record.key());
+        assertEquals(event, record.value());
+        assertArrayEquals(
+            "trace-42".getBytes(StandardCharsets.UTF_8),
+            record.headers().lastHeader(CorrelationIdContext.HEADER_NAME).value()
+        );
     }
 
     @Test
@@ -65,5 +87,12 @@ class KafkaEventProducerServiceTest {
 
     private OrdenCreadaEvent event() {
         return new OrdenCreadaEvent(42L, BigDecimal.TEN, LocalDateTime.now());
+    }
+
+    private ProducerRecord<?, ?> captureSentRecord() {
+        org.mockito.ArgumentCaptor<ProducerRecord> captor =
+            org.mockito.ArgumentCaptor.forClass(ProducerRecord.class);
+        verify(kafkaTemplate).send(captor.capture());
+        return captor.getValue();
     }
 }

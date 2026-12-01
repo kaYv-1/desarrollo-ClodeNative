@@ -18,7 +18,7 @@ class OrdenDocumentoConsumerTest {
         Channel channel = mock(Channel.class);
         OrdenCreadaEvent event = new OrdenCreadaEvent(42L, new BigDecimal("12500.00"), LocalDateTime.now());
 
-        consumer.procesarDocumento(event, channel, 10L);
+        consumer.procesarDocumento(event, channel, 10L, "test-42");
 
         verify(channel).basicAck(10L, false);
     }
@@ -27,7 +27,7 @@ class OrdenDocumentoConsumerTest {
     void enviaDocumentoInvalidoALaDlq() throws Exception {
         Channel channel = mock(Channel.class);
 
-        consumer.procesarDocumento(null, channel, 12L);
+        consumer.procesarDocumento(null, channel, 12L, "test-42");
 
         verify(channel).basicNack(12L, false, false);
     }

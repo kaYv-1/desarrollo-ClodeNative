@@ -4,9 +4,9 @@
 **Integrantes:**
 - **Israel Poblete**
 - **Ángel Venegas**  
-**Repositorio Oficial:** [https://github.com/kaYv-1/desarrollo-ClodeNative.git](https://github.com/kaYv-1/desarrollo-ClodeNative.git)  
-**Rama:** `main`  
-**Fecha:** Octubre 2026  
+**Repositorio Oficial:** [https://github.com/kaYv-1/desarrollo-ClodeNative/tree/v2](https://github.com/kaYv-1/desarrollo-ClodeNative/tree/v2)
+**Rama de entrega verificada:** `v2` (`864b7b8`)
+**Fecha de entrega:** 1 de diciembre de 2026
 
 ---
 
@@ -150,6 +150,14 @@ desconocidas. Los resultados de la preparación para evaluación están en
 [`runtime-validation-report.md`](runtime-validation-report.md).
 
 ---
+
+## CI automatizada
+
+El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) ejecuta las
+pruebas Maven del backend y los dos servicios administrativos, además de las
+pruebas unitarias, compilación y pruebas Playwright del frontend. Se activa al
+hacer push o abrir un pull request hacia `main` o `v2`; también admite ejecución
+manual desde GitHub Actions.
 
 ## 6. Puesta en Marcha
 
@@ -377,6 +385,14 @@ offset se confirma por registro; los fallos de procesamiento quedan en los
 logs del consumidor/error handler. La creación automática de tópicos queda
 deshabilitada por defecto y se habilita localmente con
 `KAFKA_ADMIN_AUTO_CREATE=true`.
+
+## Correlation ID en solicitudes y eventos
+
+El backend acepta `X-Correlation-Id` (1–64 caracteres alfanuméricos, punto,
+guion o guion bajo), genera un UUID si falta o no es válido y devuelve el valor
+en la respuesta. El identificador se propaga en los headers de RabbitMQ y
+Kafka, y aparece en los logs de publicadores y consumidores para seguir una
+orden entre servicios.
 
 La arquitectura mantiene el flujo RabbitMQ de la Evaluación Parcial N.° 3 y suma
 streaming Kafka para la Evaluación Parcial N.° 5. `OrdenService` emite el evento

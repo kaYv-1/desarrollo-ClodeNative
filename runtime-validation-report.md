@@ -1,35 +1,103 @@
 # Informe de validación de ejecución — Pedidos360
 
-**Fecha:** 12 de noviembre de 2026
-**Alcance:** preparación local para la Evaluación Parcial 5, conservando la validación del flujo RabbitMQ.
+**Revalidación local:** 1 de diciembre de 2026
+**Rama completa de entrega:** `v2` (`864b7b8`)
+**Alcance:** pruebas locales con RabbitMQ/Kafka activos. No se desplegó infraestructura ni se ejecutaron acciones destructivas en AWS.
 
-## Resultados
+## Resultados verificados
 
-| Área | Verificación | Resultado |
+| Área | Comando / alcance | Resultado |
 |---|---|---|
-| Backend | `.\pedidos360-backend\mvnw.cmd -f pedidos360-backend\pom.xml test` | Correcto: 32 pruebas, sin fallos ni errores. Incluye E2E HTTP para clientes, productos y órdenes. |
-| RabbitMQ Admin | `mvn.cmd -f pedidos360-rabbitmq-admin\pom.xml clean test` | Correcto: 7 pruebas, sin fallos ni errores. |
-| Kafka Admin | `mvn.cmd -f pedidos360-kafka-admin\pom.xml test` | Correcto: 10 pruebas, sin fallos ni errores. |
-| Frontend unitario | `npm.cmd test -- --watch=false` | Correcto: 2 pruebas. |
-| Frontend navegador | `npm.cmd run test:e2e` | Correcto: 3 pruebas de Playwright. |
-| Build Angular | `npm.cmd run build` | Correcto. El bundle inicial mide 693.64 kB y supera el presupuesto configurado de 500 kB por 193.64 kB. |
-| RabbitMQ | Estado de Docker y `rabbitmq-diagnostics cluster_status` | Correcto: dos nodos activos en el clúster, sin particiones; ambos contenedores están saludables. |
-| Backend en Docker | `GET http://localhost:8080/actuator/health` | Correcto: `{"status":"UP"}`. |
-| Kafka | `kafka-broker-api-versions` en la red interna de Docker | Correcto: los brokers 1, 2 y 3 responden. |
-| Replicación Kafka | Descripción de `pedidos360.orders.created` | Correcto: 3 particiones, factor de replicación 3, todas las réplicas en ISR. |
-| Evento Kafka real | Lectura con `kafka-console-consumer` de `pedidos360.orders.created` | Correcto: se leyó un evento de orden publicado por la prueba API. |
-| Consolas/servicios web | Kafka UI (`8085`) y APIs administrativas sin token | Kafka UI responde `200`; RabbitMQ Admin (`8081`) y Kafka Admin (`8082`) responden `401` sin token, conforme a su protección. |
+| Backend | `.\pedidos360-backend\mvnw.cmd '-Djava.version=17' -f pedidos360-backend\pom.xml test` (exit code 0) | Correcto: 37 pruebas; 0 fallos, errores u omitidas. Incluye flujos HTTP con servidor aleatorio y H2; los tokens Entra están simulados y no se usan brokers reales. |
+| RabbitMQ Admin | `.\pedidos360-backend\mvnw.cmd '-Djava.version=17' -f pedidos360-rabbitmq-admin\pom.xml test` (exit code 0) | Correcto: 7 pruebas; 0 fallos, errores u omitidas. |
+| Kafka Admin | `.\pedidos360-backend\mvnw.cmd '-Djava.version=17' -f pedidos360-kafka-admin\pom.xml test` (exit code 0) | Correcto: 10 pruebas; 0 fallos, errores u omitidas. |
+| Frontend unitario | Desde `pedidos360-frontend`: `npm.cmd test -- --watch=false` (exit code 0) | Correcto: 2 pruebas. |
+| Frontend navegador | Desde `pedidos360-frontend`: `npm.cmd run test:e2e` (exit code 0) | Correcto: 3 pruebas Playwright (pantalla de inicio, acceso denegado y ruta desconocida). La autenticación real con Entra y el backend no forman parte de estas pruebas. |
+| Build Angular | Desde `pedidos360-frontend`: `npm.cmd run build` (exit code 0) | Correcto: bundle inicial 742.07 kB, bajo el umbral actual de advertencia de 1 MB y error de 2 MB. |
+| Correlation ID | Pruebas unitarias de filtro HTTP, propagación por headers Kafka/RabbitMQ y logs | 5 casos unitarios; además, el backend activo devuelve el ID recibido o uno generado incluso en respuestas 401. El filtro ahora se ejecuta dentro de Spring Security. Falta un flujo de orden autenticado end-to-end. |
+| Colección Postman | Parseo JSON y revisión de variable Bearer | Correcto: JSON válido y variable `token` referenciada y definida. |
+| Documento técnico revisado | Validación de estructura DOCX/XML | Correcto: archivo abre como paquete DOCX; original preservado. |
 
-## Cobertura añadida
+Las pruebas Maven se ejecutaron desde este árbol de trabajo con la propiedad
+`java.version=17`. La JDK instalada es 25. Los tres POM contienen cambios
+locales no confirmados que elevan esa propiedad a 25; no se modificaron aquí.
+La rama remota de entrega `v2` conserva Java 17.
 
-- Se incorporaron tres pruebas E2E de backend que crean, consultan, modifican y eliminan clientes/productos; verifican autenticación y autorización; y ejercitan la creación de una orden, su persistencia, el descuento de inventario y la publicación Kafka.
-- Las pruebas de navegador cubren la pantalla de inicio, el acceso denegado y la recuperación ante una ruta desconocida.
-- Las pruebas E2E del backend usan H2 y tokens JWT simulados para evaluar las rutas y roles. No representan un inicio de sesión real en Azure AD.
-- Se aprovisionaron localmente los tópicos `pedidos360.orders.created` y `pedidos360.orders.notifications` con tres particiones y factor de replicación tres. En una instalación limpia, cree los tópicos antes de probar la publicación si el auto-create sigue deshabilitado.
+## Estado de GitHub Actions y ramas
 
-## Pendientes o límites para la demostración
+- Se añadió `.github/workflows/ci.yml` para ejecutar las tres suites Maven,
+  pruebas unitarias, build y Playwright en pushes y pull requests a `main` y
+  `v2`, además de permitir ejecución manual.
+- GitHub no muestra workflows configurados aún: el archivo está solamente en
+  el workspace y se activará al publicarse.
+- Las correcciones están en la rama local `delivery/v2-review`, basada en
+  `origin/v2` (`864b7b8`); no se hizo commit ni push. La sesión de GitHub CLI
+  no está autenticada, por lo que no se pudo activar Actions ni cambiar la
+  rama predeterminada remotamente.
+- La rama completa de entrega es `v2` (`864b7b8`), descendiente de `main`
+  (`97036f4`). La rama predeterminada remota apunta actualmente a
+  `appmod/java-upgrade-20260910210634`, que no contiene los servicios ni las
+  pruebas RabbitMQ/Kafka.
+- AWS CLI tiene configurado el perfil `pedidos360-lab`, pero no hay una sesión
+  autenticada, así que no se capturaron evidencias cloud de EC2/Security Group.
 
-1. No se verificó inicio de sesión real con Azure AD porque no se dispone de credenciales de evaluación. Las APIs administrativas requieren un bearer token válido con rol `ADMIN`.
-2. No se realizó despliegue ni validación de recursos cloud; la evidencia corresponde al entorno Docker local.
-3. La compilación Angular termina correctamente, pero queda la advertencia del presupuesto del bundle inicial indicada arriba.
-4. Docker Compose permanece iniciado para facilitar la demostración local. Los servicios pueden detenerse cuando ya no se necesiten con `docker compose down` en sus respectivos archivos Compose.
+## Capacidades comprobadas el 1 de diciembre
+
+- Node.js disponible: `v24.19.0`.
+- Docker Desktop iniciado desde la interfaz; Engine `29.8.2` responde.
+- RabbitMQ: dos nodos saludables; las colas de órdenes muestran un consumidor
+  activo cada una.
+- Kafka: tres brokers iniciados; los dos tópicos del proyecto y los grupos
+  `pedidos360-orders` / `pedidos360-notifications` responden en el listener
+  interno.
+- Backend iniciado en Windows según la guía del README, con H2 y acceso a
+  ambos brokers. El contenedor backend de `compose.yaml` quedó detenido para
+  liberar `8080`, porque el README advierte que no está conectado a la red Kafka.
+- La llamada HTTP real sin credenciales a `/api/productos` respondió `401` y
+  devolvió el `X-Correlation-Id` enviado; otra llamada sin ID devolvió un UUID.
+- La primera verificación reveló que Spring Security respondía `401` sin el
+  header. Se movió el filtro a la cadena de seguridad, se añadió una prueba
+  MockMvc para esa respuesta y se repitieron las 37 pruebas del backend: todas
+  pasan.
+- Las rutas protegidas de backend, RabbitMQ Admin y Kafka Admin responden
+  `401` sin token; no se intentó eludir Entra ID.
+- Playwright/Chromium disponible: las 3 pruebas E2E terminaron con exit code 0.
+- Los tres archivos Compose (`compose.yaml`, RabbitMQ y Kafka) pasan
+  `docker compose config --quiet`; esto valida su sintaxis, no inicia servicios.
+- GitHub sin autenticar: `gh auth status` informa que no hay sesión.
+- AWS sin autenticar: `aws sts get-caller-identity --profile pedidos360-lab`
+  devuelve `InvalidClientTokenId`.
+- No se encontró un artefacto separado de estrategia aprobada de pruebas; esta
+  revalidación cubre las suites y flujos existentes, no sustituye la evidencia
+  autenticada de órdenes, Entra ID ni AWS.
+
+## Pendientes para cerrar la entrega
+
+1. Publicar los cambios revisados en `v2` y establecer `v2` como rama
+   predeterminada de GitHub antes de compartir el repositorio.
+2. Ejecutar el workflow en GitHub una vez publicado.
+3. Obtener y anexar las evidencias E-11 a E-14: llamadas ADMIN/CLIENTE a las
+   APIs administrativas, reglas del Security Group, estado de contenedores en
+   EC2 y recuperación ante caída. E-14 requiere autorización explícita del
+   responsable de AWS; no se ejecutó.
+4. Completar el inicio de sesión Entra ID en la app local y ejecutar una orden
+   real para demostrar propagación de `correlationId` en RabbitMQ/Kafka.
+5. Capturar esa ejecución autenticada para E-10b.
+6. E-10a ya está anonimizada en la copia revisada del DOCX. Integrar E-01 a
+   E-07 desde las presentaciones EP2/EP6 y revisar esos anexos para eliminar
+   datos personales antes de compartirlos.
+
+## Verdict de esta revalidación
+
+```yaml
+environment:
+  docker: AVAILABLE — Engine 29.8.2; RabbitMQ y Kafka locales iniciados
+  node: AVAILABLE — v24.19.0
+  playwright: AVAILABLE — npm.cmd run test:e2e exit_code 0
+  infra-tier: PRIMARY — RabbitMQ/Kafka activos; consumidores conectados; falta orden autenticada
+  browser-tier: PRIMARY(Playwright)
+startup: PASS — backend Spring Boot en host, perfil H2, puerto 8080; frontend Angular en 4200
+integration: UNVERIFIED — exit_code 0; 54 pruebas, colas RabbitMQ con consumidores y grupos Kafka conectados; endpoints protegidos responden 401 sin token; falta flujo de negocio con JWT real
+e2e: PASS — exit_code 0; 3 flujos de UI frontend; falta Entra ID y un flujo de negocio autenticado
+overall: NEEDS_SIGNOFF — falta flujo autenticado, evidencia Entra ID/AWS, integrar anexos y publicar/ejecutar CI
+```
